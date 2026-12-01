@@ -49,6 +49,8 @@ jobs:
       - run: make generate
       - name: git diff
         run: |
+          # intent-to-add makes newly generated, untracked files (a new doc page) show up in the diff
+          git add --intent-to-add .
           git diff --compact-summary --exit-code || \
             (echo; echo "Unexpected difference in directories after code generation. Run 'make generate' command and commit."; exit 1)
 

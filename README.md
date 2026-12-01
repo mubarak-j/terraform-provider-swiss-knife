@@ -17,8 +17,12 @@ terraform {
   }
 }
 
-output "example" {
-  value = provider::swiss-knife::example("hello")
+variable "region" {
+  type = string
+}
+
+locals {
+  region = var.region != "" ? var.region : provider::swiss-knife::raise("var.region must not be empty")
 }
 ```
 

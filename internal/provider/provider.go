@@ -50,7 +50,7 @@ func (p *SwissKnifeProvider) DataSources(ctx context.Context) []func() datasourc
 
 func (p *SwissKnifeProvider) Functions(ctx context.Context) []func() function.Function {
 	return []func() function.Function{
-		NewExampleFunction,
+		NewRaiseFunction,
 	}
 }
 
