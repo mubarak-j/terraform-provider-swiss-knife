@@ -12,8 +12,9 @@ Decodes a string that holds one or more YAML documents. The result is a list wit
 
 The function has the same limits as `yamldecode`:
 
-* YAML 1.1 rules apply. Unquoted `y`, `yes`, `on`, `n`, `no`, and `off` decode as booleans in lower, title, or upper case.
-* The rule also applies to map keys. For example, the key `n` becomes `"false"`. Quote a key or a value to keep it a string.
+* YAML 1.1 rules apply to booleans. Unquoted `y`, `yes`, `on`, `n`, `no`, and `off` decode as booleans in lower, title, or upper case.
+* The boolean rule also applies to map keys. For example, the key `n` becomes `"false"`. Quote a key or a value to keep it a string.
+* A number with a leading zero, such as `0644`, decodes as decimal `644`. kubectl reads it as octal, which is `420`. Write file modes, such as `defaultMode`, in decimal.
 * A `%YAML 1.2` directive fails.
 * Anchors and aliases work inside one document only.
 * Timestamps decode as RFC 3339 strings. For example, `2024-01-01` becomes `"2024-01-01T00:00:00Z"`.

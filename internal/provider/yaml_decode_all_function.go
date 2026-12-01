@@ -37,8 +37,10 @@ func (f YAMLDecodeAllFunction) Definition(_ context.Context, _ function.Definiti
 			"for example the comment-only documents in `helm template` output. " +
 			"The example below creates one resource for each document in a file.\n\n" +
 			"The function has the same limits as `yamldecode`:\n\n" +
-			"* YAML 1.1 rules apply. Unquoted `y`, `yes`, `on`, `n`, `no`, and `off` decode as booleans in lower, title, or upper case.\n" +
-			"* The rule also applies to map keys. For example, the key `n` becomes `\"false\"`. Quote a key or a value to keep it a string.\n" +
+			"* YAML 1.1 rules apply to booleans. Unquoted `y`, `yes`, `on`, `n`, `no`, and `off` decode as booleans in lower, title, or upper case.\n" +
+			"* The boolean rule also applies to map keys. For example, the key `n` becomes `\"false\"`. Quote a key or a value to keep it a string.\n" +
+			"* A number with a leading zero, such as `0644`, decodes as decimal `644`. kubectl reads it as octal, which is `420`. " +
+			"Write file modes, such as `defaultMode`, in decimal.\n" +
 			"* A `%YAML 1.2` directive fails.\n" +
 			"* Anchors and aliases work inside one document only.\n" +
 			"* Timestamps decode as RFC 3339 strings. For example, `2024-01-01` becomes `\"2024-01-01T00:00:00Z\"`.",

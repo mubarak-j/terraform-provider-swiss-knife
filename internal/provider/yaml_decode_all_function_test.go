@@ -111,6 +111,14 @@ func TestYAMLDecodeAllFunction_LargeInteger(t *testing.T) {
 	)
 }
 
+// Pins the documented rule: a leading zero does not mean octal, unlike in kubectl.
+func TestYAMLDecodeAllFunction_LeadingZeroIsDecimal(t *testing.T) {
+	outputTest(t,
+		outputConfig(`provider::swiss-knife::yaml_decode_all("defaultMode: 0644\n")[0].defaultMode`),
+		knownvalue.Int64Exact(644),
+	)
+}
+
 func TestYAMLDecodeAllFunction_MatchesYamldecode(t *testing.T) {
 	// Older engines in CI ship older go-cty-yaml versions, so these inputs avoid merge keys and integer forms such as 0o17.
 	config := `
