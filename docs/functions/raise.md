@@ -8,7 +8,7 @@ description: |-
 
 # function: raise
 
-Stops evaluation with the given error message. Use it in the branch of a conditional expression that must not happen, for example `var.region != "" ? var.region : provider::swiss-knife::raise("var.region must not be empty")`. A call in the branch that is not taken does not fail. If the condition is unknown during plan, the error appears during apply.
+Stops evaluation with the given error message. Use it in the branch of a conditional expression that must not happen, for example `var.region != "" ? var.region : provider::swiss-knife::raise("var.region must not be empty")`. A call in the branch that is not taken does not fail. If the condition is unknown during plan, the error appears during apply. The engine evaluates every function argument, so `raise` also fails inside another call, for example `coalesce(var.region, provider::swiss-knife::raise("..."))`. Use a conditional expression instead. `try()` and `can()` catch the error.
 
 ~> **Warning:** Do not pass sensitive values. The message appears in plain text in the error output.
 

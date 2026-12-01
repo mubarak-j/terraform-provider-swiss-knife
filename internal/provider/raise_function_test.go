@@ -58,7 +58,7 @@ func raiseOutputTest(t *testing.T, config string, expected knownvalue.Check) {
 }
 
 func TestRaiseFunction_Fails(t *testing.T) {
-	raiseErrorTest(t, raiseOutputConfig(`provider::swiss-knife::raise("boom")`), `(failed|parameter): boom`)
+	raiseErrorTest(t, raiseOutputConfig(`provider::swiss-knife::raise("boom")`), `(failed|parameter):\s+boom`)
 }
 
 func TestRaiseFunction_EmptyMessage(t *testing.T) {
@@ -74,7 +74,7 @@ func TestRaiseFunction_BranchNotTaken(t *testing.T) {
 }
 
 func TestRaiseFunction_BranchTaken(t *testing.T) {
-	raiseErrorTest(t, raiseOutputConfig(`false ? "ok" : provider::swiss-knife::raise("boom")`), `(failed|parameter): boom`)
+	raiseErrorTest(t, raiseOutputConfig(`false ? "ok" : provider::swiss-knife::raise("boom")`), `(failed|parameter):\s+boom`)
 }
 
 func TestRaiseFunction_ListBranch(t *testing.T) {
@@ -102,9 +102,27 @@ func TestRaiseFunction_UnknownConditionPlan(t *testing.T) {
 }
 
 func TestRaiseFunction_UnknownConditionApply(t *testing.T) {
-	raiseErrorTest(t, raiseUnknownConfig(`terraform_data.test.output == "y" ? "ok" : provider::swiss-knife::raise("boom")`), `(failed|parameter): boom`)
+	raiseErrorTest(t, raiseUnknownConfig(`terraform_data.test.output == "y" ? "ok" : provider::swiss-knife::raise("boom")`), `(failed|parameter):\s+boom`)
 }
 
 func TestRaiseFunction_UnknownMessage(t *testing.T) {
-	raiseErrorTest(t, raiseUnknownConfig(`provider::swiss-knife::raise(terraform_data.test.output)`), `(failed|parameter): late-boom`)
+	raiseErrorTest(t, raiseUnknownConfig(`provider::swiss-knife::raise(terraform_data.test.output)`), `(failed|parameter):\s+late-boom`)
+}
+
+// The dynamic return type matters only here: with an unknown message, the call is skipped at plan
+// time and its unknown result must fit next to a list.
+func TestRaiseFunction_ListBranchUnknownMessage(t *testing.T) {
+	raiseOutputTest(t,
+		raiseUnknownConfig(`true ? ["a", "b"] : provider::swiss-knife::raise(terraform_data.test.output)`),
+		knownvalue.ListExact([]knownvalue.Check{knownvalue.StringExact("a"), knownvalue.StringExact("b")}),
+	)
+}
+
+func TestRaiseFunction_WhitespaceMessage(t *testing.T) {
+	raiseErrorTest(t, raiseOutputConfig(`provider::swiss-knife::raise("   ")`), `raise was called with an empty\s+message`)
+}
+
+// Pins the documented behavior: raise fails inside another function's arguments, even when they are not needed.
+func TestRaiseFunction_InsideFunctionArgument(t *testing.T) {
+	raiseErrorTest(t, raiseOutputConfig(`coalesce("x", provider::swiss-knife::raise("boom"))`), `(failed|parameter):\s+boom`)
 }

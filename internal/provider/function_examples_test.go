@@ -9,15 +9,12 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/function"
-	"github.com/hashicorp/terraform-plugin-framework/provider"
 )
 
 // TestFunctionExamples fails when a registered function has no example, so every doc page gets one.
 func TestFunctionExamples(t *testing.T) {
 	ctx := context.Background()
-	p := New("test")().(provider.ProviderWithFunctions)
-
-	for _, newFunction := range p.Functions(ctx) {
+	for _, newFunction := range (&SwissKnifeProvider{}).Functions(ctx) {
 		var meta function.MetadataResponse
 		newFunction().Metadata(ctx, function.MetadataRequest{}, &meta)
 

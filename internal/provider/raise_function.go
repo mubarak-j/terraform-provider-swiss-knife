@@ -4,6 +4,7 @@ package provider
 
 import (
 	"context"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/function"
 )
@@ -27,7 +28,10 @@ func (f RaiseFunction) Definition(_ context.Context, _ function.DefinitionReques
 			"Use it in the branch of a conditional expression that must not happen, for example " +
 			"`var.region != \"\" ? var.region : provider::swiss-knife::raise(\"var.region must not be empty\")`. " +
 			"A call in the branch that is not taken does not fail. " +
-			"If the condition is unknown during plan, the error appears during apply.\n\n" +
+			"If the condition is unknown during plan, the error appears during apply. " +
+			"The engine evaluates every function argument, so `raise` also fails inside another call, " +
+			"for example `coalesce(var.region, provider::swiss-knife::raise(\"...\"))`. " +
+			"Use a conditional expression instead. `try()` and `can()` catch the error.\n\n" +
 			"~> **Warning:** Do not pass sensitive values. The message appears in plain text in the error output.",
 		Parameters: []function.Parameter{
 			function.StringParameter{
@@ -48,7 +52,7 @@ func (f RaiseFunction) Run(ctx context.Context, req function.RunRequest, resp *f
 		return
 	}
 
-	if message == "" {
+	if strings.TrimSpace(message) == "" {
 		resp.Error = function.NewArgumentFuncError(0, "raise was called with an empty message")
 		return
 	}

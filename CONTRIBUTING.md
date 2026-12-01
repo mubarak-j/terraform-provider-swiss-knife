@@ -31,7 +31,7 @@ The engines print function errors in different formats:
 - OpenTofu prints `Invalid value for "<parameter>" parameter: <message>`.
 - Both engines wrap long messages across lines.
 
-Write `ExpectError` patterns that match both formats, for example `(failed|parameter): <message>`. In a long pattern, put `\s+` between the words.
+Write `ExpectError` patterns that match both formats, for example `(failed|parameter):\s+<message>`. In a long pattern, put `\s+` between the words.
 
 ## Go version
 
