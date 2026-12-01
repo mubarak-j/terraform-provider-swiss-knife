@@ -31,6 +31,8 @@ func TestSplitYAMLDocuments(t *testing.T) {
 		{"directive", "%YAML 1.1\n---\na: 1\n", []string{"%YAML 1.1\n---\na: 1\n"}},
 		{"byte order mark", "\xef\xbb\xbf# header\n---\na: 1\n", []string{"# header\n---\na: 1\n"}},
 		{"trailing comment after end marker", "a: 1\n...\n# trailing\n", []string{"a: 1\n...\n"}},
+		{"repeated end markers", "a: 1\n...\n...\n", []string{"a: 1\n...\n"}},
+		{"repeated end markers before a document", "a: 1\n...\n...\nb: 2\n", []string{"a: 1\n...\n", "\n\n\nb: 2\n"}},
 		{"empty input", "", nil},
 		{"comment-only input", "# only a comment\n\n", nil},
 	}
