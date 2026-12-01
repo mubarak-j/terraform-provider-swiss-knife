@@ -5,6 +5,8 @@ package provider
 import (
 	"slices"
 	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 )
 
 func TestSplitYAMLDocuments(t *testing.T) {
@@ -41,4 +43,112 @@ func TestSplitYAMLDocuments(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestYAMLDecodeAllFunction_Kubernetes(t *testing.T) {
+	// Document 0 is a Helm comment-only document, so docs[1] is the ConfigMap. The count proves that the
+	// result is known at plan time. terraform-plugin-testing cannot read for_each resources from state.
+	config := `
+locals {
+  docs    = provider::swiss-knife::yaml_decode_all("---\n# Source: demo/templates/empty.yaml\n---\napiVersion: v1\nkind: Namespace\nmetadata:\n  name: demo\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: settings\ndata:\n  app.yaml: |\n    a: 1\n    ---\n    b: 2\n")
+  by_name = { for m in local.docs : "${m.kind}/${m.metadata.name}" => m }
+}
+
+resource "terraform_data" "doc" {
+  count = length(local.by_name)
+  input = keys(local.by_name)[count.index]
+}
+
+output "test" {
+  value = {
+    keys   = terraform_data.doc[*].output
+    config = local.docs[1].data["app.yaml"]
+  }
+}
+`
+	outputTest(t, config, knownvalue.ObjectExact(map[string]knownvalue.Check{
+		"keys":   knownvalue.ListExact([]knownvalue.Check{knownvalue.StringExact("ConfigMap/settings"), knownvalue.StringExact("Namespace/demo")}),
+		"config": knownvalue.StringExact("a: 1\n---\nb: 2\n"),
+	}))
+}
+
+func TestYAMLDecodeAllFunction_NonKubernetes(t *testing.T) {
+	outputTest(t,
+		outputConfig(`provider::swiss-knife::yaml_decode_all("apiVersion: kubeadm.k8s.io/v1beta4\nkind: ClusterConfiguration\nkubernetesVersion: v1.31.0\n---\n- a\n- b\n---\njust text\n")`),
+		knownvalue.TupleExact([]knownvalue.Check{
+			knownvalue.ObjectExact(map[string]knownvalue.Check{
+				"apiVersion":        knownvalue.StringExact("kubeadm.k8s.io/v1beta4"),
+				"kind":              knownvalue.StringExact("ClusterConfiguration"),
+				"kubernetesVersion": knownvalue.StringExact("v1.31.0"),
+			}),
+			knownvalue.TupleExact([]knownvalue.Check{knownvalue.StringExact("a"), knownvalue.StringExact("b")}),
+			knownvalue.StringExact("just text"),
+		}),
+	)
+}
+
+func TestYAMLDecodeAllFunction_EmptyAndNullDocuments(t *testing.T) {
+	outputTest(t,
+		outputConfig(`provider::swiss-knife::yaml_decode_all("---\n---\n~\n---\na: 1\n...\n# trailing comment\n")`),
+		knownvalue.TupleExact([]knownvalue.Check{
+			knownvalue.ObjectExact(map[string]knownvalue.Check{"a": knownvalue.Int64Exact(1)}),
+		}),
+	)
+}
+
+func TestYAMLDecodeAllFunction_EmptyInput(t *testing.T) {
+	outputTest(t, outputConfig(`provider::swiss-knife::yaml_decode_all("")`), knownvalue.TupleExact([]knownvalue.Check{}))
+}
+
+func TestYAMLDecodeAllFunction_CommentOnlyInput(t *testing.T) {
+	outputTest(t, outputConfig(`provider::swiss-knife::yaml_decode_all("# only a comment\n")`), knownvalue.TupleExact([]knownvalue.Check{}))
+}
+
+func TestYAMLDecodeAllFunction_LargeInteger(t *testing.T) {
+	outputTest(t,
+		outputConfig(`tostring(provider::swiss-knife::yaml_decode_all("big: 12345678901234567890123\n")[0].big)`),
+		knownvalue.StringExact("12345678901234567890123"),
+	)
+}
+
+func TestYAMLDecodeAllFunction_MatchesYamldecode(t *testing.T) {
+	// Older engines in CI ship older go-cty-yaml versions, so these inputs avoid merge keys and integer forms such as 0o17.
+	config := `
+locals {
+  docs = [
+    "a: 1\nnested:\n  list: [x, \"y\", 2.5]\n",
+    "flag: on\nnothing: null\nempty_map: {}\nempty_list: []\n",
+    "- 1\n- two\n",
+    "plain text\n",
+    "anchor: &v hello\nalias: *v\n",
+  ]
+}
+
+output "test" {
+  value = provider::swiss-knife::yaml_decode_all(join("---\n", local.docs)) == [for d in local.docs : yamldecode(d)]
+}
+`
+	outputTest(t, config, knownvalue.Bool(true))
+}
+
+func TestYAMLDecodeAllFunction_InvalidDocument(t *testing.T) {
+	errorTest(t,
+		outputConfig(`provider::swiss-knife::yaml_decode_all("a: 1\n---\n---\nb: [1,\n")`),
+		`(failed|parameter):\s+document\s+3:\s+on\s+line\s+4,\s+column\s+1:\s+did\s+not\s+find\s+expected\s+node\s+content`,
+	)
+}
+
+func TestYAMLDecodeAllFunction_NullArgument(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::yaml_decode_all(null)`), `argument must not be null`)
+}
+
+func TestYAMLDecodeAllFunction_UnknownArgument(t *testing.T) {
+	outputTest(t,
+		unknownConfig(`provider::swiss-knife::yaml_decode_all(terraform_data.test.output)`),
+		knownvalue.TupleExact([]knownvalue.Check{knownvalue.StringExact("late-boom")}),
+	)
+}
+
+func TestYAMLDecodeAllFunction_SensitiveArgument(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::yaml_decode_all(sensitive("a: 1\n"))`), `Output\s+refers\s+to\s+sensitive\s+values`)
 }
