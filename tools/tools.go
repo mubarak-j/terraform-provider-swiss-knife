@@ -16,3 +16,6 @@ import (
 
 // Generate documentation.
 //go:generate go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs generate --provider-dir .. -provider-name swiss-knife
+
+// Validate documentation against the Terraform Registry rules: front matter, file names and extensions, and no doc page without a matching function.
+//go:generate go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs validate --provider-dir .. --provider-name swiss-knife
