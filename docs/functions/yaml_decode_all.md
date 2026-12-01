@@ -8,7 +8,7 @@ description: |-
 
 # function: yaml_decode_all
 
-Decodes a string that holds one or more YAML documents. The result is a list with one element per document, in input order. Each document decodes to the same value that `yamldecode` returns for that document alone. The function leaves out empty documents and documents that decode to `null`, for example the comment-only documents in `helm template` output. The example below creates one resource for each document in a file.
+Decodes a string that holds one or more YAML documents. The result is a list with one element per document, in input order. Each document decodes as `yamldecode` decodes it. Some engine releases ship an older YAML decoder. Those releases decode rare forms differently, such as `1_000` and a merge key (`<<`) with a list of maps. The function leaves out empty documents and documents that decode to `null`, for example the comment-only documents in `helm template` output. The example below creates one resource for each document in a file.
 
 The function has the same limits as `yamldecode`:
 
@@ -18,6 +18,8 @@ The function has the same limits as `yamldecode`:
 * A `%YAML 1.2` directive fails.
 * Anchors and aliases work inside one document only.
 * Timestamps decode as RFC 3339 strings. For example, `2024-01-01` becomes `"2024-01-01T00:00:00Z"`.
+
+~> **Warning:** If a value does not match its explicit tag, such as `!!binary`, the error shows the value in plain text. This also happens for a sensitive input.
 
 ## Example Usage
 
