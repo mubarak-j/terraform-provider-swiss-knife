@@ -4,8 +4,11 @@ package provider
 
 import (
 	"math"
+	"math/big"
 	"slices"
 	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 )
 
 func TestSliceIndexes(t *testing.T) {
@@ -56,4 +59,174 @@ func TestSliceIndexes(t *testing.T) {
 			t.Errorf("sliceIndexes(%d, %v, %v, %d) = %v, want %v", tc.length, str(tc.start), str(tc.end), tc.step, got, tc.want)
 		}
 	}
+}
+
+func stringChecks(values ...string) []knownvalue.Check {
+	checks := []knownvalue.Check{}
+	for _, v := range values {
+		checks = append(checks, knownvalue.StringExact(v))
+	}
+	return checks
+}
+
+func TestSliceFunction_DropLast(t *testing.T) {
+	outputTest(t,
+		outputConfig(`provider::swiss-knife::slice(split("-", "a-b-c"), { end = -1 })`),
+		knownvalue.ListExact(stringChecks("a", "b")),
+	)
+}
+
+func TestSliceFunction_Step(t *testing.T) {
+	checks := []knownvalue.Check{}
+	for _, n := range []int64{1, 3, 5, 7, 9} {
+		checks = append(checks, knownvalue.NumberExact(big.NewFloat(float64(n))))
+	}
+	outputTest(t, outputConfig(`provider::swiss-knife::slice(range(1, 11), { step = 2 })`), knownvalue.ListExact(checks))
+}
+
+func TestSliceFunction_LastThreeOfShortList(t *testing.T) {
+	outputTest(t,
+		outputConfig(`provider::swiss-knife::slice(tolist(["a", "b"]), { start = -3 })`),
+		knownvalue.ListExact(stringChecks("a", "b")),
+	)
+}
+
+func TestSliceFunction_Reverse(t *testing.T) {
+	outputTest(t,
+		outputConfig(`provider::swiss-knife::slice(tolist(["a", "b", "c"]), { step = -1 })`),
+		knownvalue.ListExact(stringChecks("c", "b", "a")),
+	)
+}
+
+func TestSliceFunction_MixedTuple(t *testing.T) {
+	outputTest(t,
+		outputConfig(`provider::swiss-knife::slice([1, "a", true], { step = -1 })`),
+		knownvalue.TupleExact([]knownvalue.Check{
+			knownvalue.Bool(true),
+			knownvalue.StringExact("a"),
+			knownvalue.NumberExact(big.NewFloat(1)),
+		}),
+	)
+}
+
+func TestSliceFunction_TupleStep(t *testing.T) {
+	outputTest(t,
+		outputConfig(`provider::swiss-knife::slice([1, "a", true], { start = 0, step = 2 })`),
+		knownvalue.TupleExact([]knownvalue.Check{knownvalue.NumberExact(big.NewFloat(1)), knownvalue.Bool(true)}),
+	)
+}
+
+func TestSliceFunction_EmptyTypedList(t *testing.T) {
+	config := `
+variable "l" {
+  type    = list(string)
+  default = []
+}
+` + outputConfig(`provider::swiss-knife::slice(var.l, {})`)
+	outputTest(t, config, knownvalue.ListSizeExact(0))
+}
+
+func TestSliceFunction_EmptyResult(t *testing.T) {
+	outputTest(t, outputConfig(`provider::swiss-knife::slice(tolist(["a", "b"]), { start = 1, end = 0 })`), knownvalue.ListSizeExact(0))
+}
+
+func TestSliceFunction_StepZero(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::slice(["a"], { step = 0 })`), `(failed|parameter):\s+options\.step\s+must\s+not\s+be\s+0`)
+}
+
+func TestSliceFunction_Set(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::slice(toset(["a"]), {})`), `Call\s+tolist\(\)\s+first`)
+}
+
+func TestSliceFunction_Map(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::slice({ a = 1 }, {})`), `must\s+be\s+a\s+list\s+or\s+a\s+tuple`)
+}
+
+func TestSliceFunction_NullList(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::slice(null, {})`), `argument\s+must\s+not\s+be\s+null`)
+}
+
+func TestSliceFunction_FractionIndex(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::slice(["a"], { start = 1.5 })`), `options\.start\s+must\s+be\s+a\s+whole\s+number`)
+}
+
+func TestSliceFunction_UnknownList(t *testing.T) {
+	config := `
+resource "terraform_data" "test" {
+  input = ["a", "b", "c"]
+}
+` + outputConfig(`provider::swiss-knife::slice(terraform_data.test.output, { start = 1 })`)
+	// A terraform_data input keeps the tuple type of the literal.
+	outputTest(t, config, knownvalue.TupleExact(stringChecks("b", "c")))
+}
+
+func TestSliceFunction_UnknownIndex(t *testing.T) {
+	// length("late-boom") - 8 is 1 after apply.
+	outputTest(t,
+		unknownConfig(`provider::swiss-knife::slice(tolist(["a", "b", "c"]), { start = length(terraform_data.test.output) - 8 })`),
+		knownvalue.ListExact(stringChecks("b", "c")),
+	)
+}
+
+func TestSliceFunction_UnknownItem(t *testing.T) {
+	// Without AllowUnknownValues on list, Terraform returns an unknown result and count fails at plan time.
+	config := `
+resource "terraform_data" "test" {
+  input = "late-boom"
+}
+
+locals {
+  picked = provider::swiss-knife::slice(tolist(["a", terraform_data.test.output, "c"]), { start = 1 })
+}
+
+resource "terraform_data" "each" {
+  count = length(local.picked)
+  input = local.picked[count.index]
+}
+
+output "test" {
+  value = terraform_data.each[*].output
+}
+`
+	outputTest(t, config, knownvalue.TupleExact(stringChecks("late-boom", "c")))
+}
+
+func TestSliceFunction_Sensitive(t *testing.T) {
+	errorTest(t,
+		outputConfig(`provider::swiss-knife::slice(sensitive(tolist(["a", "b"])), { end = 1 })`),
+		`Output\s+refers\s+to\s+sensitive\s+values`,
+	)
+}
+
+func TestSliceFunction_NullOptionMeansDefault(t *testing.T) {
+	outputTest(t,
+		outputConfig(`provider::swiss-knife::slice(tolist(["a", "b", "c"]), { start = 1, end = null })`),
+		knownvalue.ListExact(stringChecks("b", "c")),
+	)
+}
+
+func TestSliceFunction_MapOptions(t *testing.T) {
+	outputTest(t,
+		outputConfig(`provider::swiss-knife::slice(tolist(["a", "b", "c"]), tomap({ end = -1 }))`),
+		knownvalue.ListExact(stringChecks("a", "b")),
+	)
+}
+
+func TestSliceFunction_HugeIndex(t *testing.T) {
+	outputTest(t,
+		outputConfig(`provider::swiss-knife::slice(tolist(["a", "b", "c"]), { start = -1e30, end = 1e30 })`),
+		knownvalue.ListExact(stringChecks("a", "b", "c")),
+	)
+}
+
+func TestSliceFunction_UnknownKey(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::slice(["a"], { stop = 1 })`), `unknown\s+key\s+"stop"`)
+}
+
+func TestSliceFunction_OptionsNotObject(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::slice(["a"], 1)`), `options\s+must\s+be\s+an\s+object`)
+}
+
+func TestSliceFunction_OptionNotNumber(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::slice(["a"], { end = "x" })`), `options\.end\s+must\s+be\s+a\s+whole\s+number`)
 }

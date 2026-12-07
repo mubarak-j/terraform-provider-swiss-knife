@@ -52,6 +52,7 @@ func (p *SwissKnifeProvider) Functions(ctx context.Context) []func() function.Fu
 	return []func() function.Function{
 		NewRaiseFunction,
 		NewYAMLDecodeAllFunction,
+		NewSliceFunction,
 	}
 }
 

@@ -1,3 +1,9 @@
+## 0.3.0 (Unreleased)
+
+FEATURES:
+
+* **New function:** `slice` returns part of a list or a tuple, with negative indices and an optional step.
+
 ## 0.2.0 (December 1, 2026)
 
 FEATURES:
