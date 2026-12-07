@@ -184,6 +184,12 @@ func typeName(v attr.Value) string {
 		return "a bool"
 	case basetypes.NumberValue:
 		return "a number"
+	case basetypes.ListValue:
+		return "a list"
+	case basetypes.TupleValue:
+		return "a tuple"
+	case basetypes.SetValue:
+		return "a set"
 	default:
 		return "this type"
 	}

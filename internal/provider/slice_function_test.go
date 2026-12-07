@@ -159,12 +159,12 @@ resource "terraform_data" "test" {
 }
 ` + outputConfig(`provider::swiss-knife::slice(terraform_data.test.output, { start = 1 })`)
 	// A terraform_data input keeps the tuple type of the literal.
-	outputTest(t, config, knownvalue.TupleExact(stringChecks("b", "c")))
+	unknownAtPlanOutputTest(t, config, knownvalue.TupleExact(stringChecks("b", "c")))
 }
 
 func TestSliceFunction_UnknownIndex(t *testing.T) {
 	// length("late-boom") - 8 is 1 after apply.
-	outputTest(t,
+	unknownAtPlanOutputTest(t,
 		unknownConfig(`provider::swiss-knife::slice(tolist(["a", "b", "c"]), { start = length(terraform_data.test.output) - 8 })`),
 		knownvalue.ListExact(stringChecks("b", "c")),
 	)
@@ -227,6 +227,10 @@ func TestSliceFunction_UnknownKey(t *testing.T) {
 
 func TestSliceFunction_OptionsNotObject(t *testing.T) {
 	errorTest(t, outputConfig(`provider::swiss-knife::slice(["a"], 1)`), `options\s+must\s+be\s+an\s+object`)
+}
+
+func TestSliceFunction_OptionsTuple(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::slice(["a"], [1, 2])`), `options\s+must\s+be\s+an\s+object,\s+such\s+as\s+\{\s+start\s+=\s+1\s+\},\s+not\s+a\s+tuple`)
 }
 
 func TestSliceFunction_OptionNotNumber(t *testing.T) {
