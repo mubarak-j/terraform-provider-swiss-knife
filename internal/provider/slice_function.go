@@ -5,6 +5,8 @@ package provider
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/function"
@@ -131,11 +133,17 @@ func sliceOptions(v attr.Value) (start, end *int64, step int64, unknown bool, fu
 		return nil, nil, 0, false, function.NewArgumentFuncError(1, fmt.Sprintf("options must be an object, such as { start = 1 }, not %s", typeName(v)))
 	}
 
-	step = 1
-	for key, value := range keys {
+	// Check every key before any value, in sorted order, so the same input always gives the same result.
+	names := slices.Sorted(maps.Keys(keys))
+	for _, key := range names {
 		if key != "start" && key != "end" && key != "step" {
 			return nil, nil, 0, false, function.NewArgumentFuncError(1, fmt.Sprintf("options has an unknown key %q. Use start, end, or step", key))
 		}
+	}
+
+	step = 1
+	for _, key := range names {
+		value := keys[key]
 		if value.IsUnknown() {
 			return nil, nil, 0, true, nil
 		}

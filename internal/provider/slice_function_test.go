@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 )
 
@@ -229,4 +231,18 @@ func TestSliceFunction_OptionsNotObject(t *testing.T) {
 
 func TestSliceFunction_OptionNotNumber(t *testing.T) {
 	errorTest(t, outputConfig(`provider::swiss-knife::slice(["a"], { end = "x" })`), `options\.end\s+must\s+be\s+a\s+whole\s+number`)
+}
+
+func TestSliceOptions_BadKeyWinsOverUnknownValue(t *testing.T) {
+	// OpenTofu passes objects with unknown values inside. A bad key must fail on every run, whatever the map order.
+	options := types.ObjectValueMust(
+		map[string]attr.Type{"start": types.NumberType, "stop": types.NumberType},
+		map[string]attr.Value{"start": types.NumberUnknown(), "stop": types.NumberValue(big.NewFloat(1))},
+	)
+	for range 50 {
+		_, _, _, unknown, funcErr := sliceOptions(options)
+		if funcErr == nil || unknown {
+			t.Fatalf("sliceOptions() = unknown %v, error %v, want the unknown key error", unknown, funcErr)
+		}
+	}
 }
