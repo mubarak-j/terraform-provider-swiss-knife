@@ -1,3 +1,9 @@
+## 0.5.0 (Unreleased)
+
+FEATURES:
+
+* **New function:** `cidr_merge` merges a list of CIDRs into the smallest list that covers the same addresses.
+
 ## 0.4.0 (December 7, 2026)
 
 FEATURES:

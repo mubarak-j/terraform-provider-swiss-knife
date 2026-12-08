@@ -3,11 +3,99 @@
 package provider
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
+
+	"github.com/hashicorp/terraform-plugin-framework/function"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
+
+var _ function.Function = CIDRMergeFunction{}
+
+func NewCIDRMergeFunction() function.Function {
+	return CIDRMergeFunction{}
+}
+
+type CIDRMergeFunction struct{}
+
+func (f CIDRMergeFunction) Metadata(_ context.Context, _ function.MetadataRequest, resp *function.MetadataResponse) {
+	resp.Name = "cidr_merge"
+}
+
+func (f CIDRMergeFunction) Definition(_ context.Context, _ function.DefinitionRequest, resp *function.DefinitionResponse) {
+	resp.Definition = function.Definition{
+		Summary: "Merges a list of CIDRs into the smallest list that covers the same addresses",
+		MarkdownDescription: "Merges a list of IPv4 and IPv6 CIDRs into the smallest list of CIDRs that covers exactly the same addresses. " +
+			"It joins two halves of a larger block into that block, and it drops a block that is inside another block. " +
+			"It never fills a gap, so the result never covers an address that is not in the input.\n\n" +
+			"* IPv4 and IPv6 merge on their own. The result holds IPv4 CIDRs first, then IPv6 CIDRs, each in address order.\n" +
+			"* A bare address, such as `192.0.2.1`, acts as a `/32` or a `/128`. Every result element is in CIDR form.\n" +
+			"* A CIDR with host bits set, such as `192.0.2.1/24`, fails. An IPv4 octet with a leading zero, such as `010`, fails. " +
+			"An IPv4-mapped IPv6 CIDR, such as `::ffff:192.0.2.0/120`, stays IPv6.",
+		Parameters: []function.Parameter{
+			function.ListParameter{
+				Name:                "cidrs",
+				ElementType:         types.StringType,
+				MarkdownDescription: "The IP addresses and CIDRs to merge, for example `[\"192.0.2.0/25\", \"192.0.2.128/25\"]`.",
+			},
+		},
+		Return: function.ListReturn{ElementType: types.StringType},
+	}
+}
+
+func (f CIDRMergeFunction) Run(ctx context.Context, req function.RunRequest, resp *function.RunResponse) {
+	var cidrs types.List
+	resp.Error = req.Arguments.Get(ctx, &cidrs)
+	if resp.Error != nil {
+		return
+	}
+
+	var elems []types.String
+	if diags := cidrs.ElementsAs(ctx, &elems, false); diags.HasError() {
+		resp.Error = function.FuncErrorFromDiags(ctx, diags)
+		return
+	}
+	// Terraform 1.8+ and OpenTofu 1.7+ skip the call in this case, so this guards other callers.
+	if slices.ContainsFunc(elems, types.String.IsUnknown) {
+		resp.Error = resp.Result.Set(ctx, types.ListUnknown(types.StringType))
+		return
+	}
+
+	prefixes := make([]netip.Prefix, 0, len(elems))
+	for i, v := range elems {
+		if v.IsNull() {
+			resp.Error = function.NewArgumentFuncError(0, fmt.Sprintf("cidrs[%d] must not be null", i))
+			return
+		}
+		p, err := parseAddrOrPrefix(v.ValueString())
+		if err != nil {
+			resp.Error = function.NewArgumentFuncError(0, fmt.Sprintf("cidrs[%d] %s", i, err))
+			return
+		}
+		// No hint with the masked CIDR, because it repeats most of a possibly sensitive value.
+		if p != p.Masked() {
+			resp.Error = function.NewArgumentFuncError(0, fmt.Sprintf("cidrs[%d] has host bits set for its /%d prefix. Use the first address of the block", i, p.Bits()))
+			return
+		}
+		prefixes = append(prefixes, p)
+	}
+
+	merged := mergePrefixes(prefixes)
+	out := make([]string, len(merged))
+	for i, p := range merged {
+		out[i] = p.String()
+	}
+	result, diags := types.ListValueFrom(ctx, types.StringType, out)
+	if diags.HasError() {
+		resp.Error = function.FuncErrorFromDiags(ctx, diags)
+		return
+	}
+	resp.Error = resp.Result.Set(ctx, result)
+}
 
 // parseAddrOrPrefix parses an IP address or a CIDR into a prefix, without masking it. A single
 // address becomes a /32 or a /128. No error quotes the input, because the input can be sensitive.
