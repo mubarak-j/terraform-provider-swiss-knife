@@ -238,7 +238,8 @@ func TestSliceFunction_OptionNotNumber(t *testing.T) {
 }
 
 func TestSliceOptions_BadKeyWinsOverUnknownValue(t *testing.T) {
-	// OpenTofu passes objects with unknown values inside. A bad key must fail on every run, whatever the map order.
+	// Engines skip the call when an option is unknown, so only a direct call reaches this guard.
+	// A bad key must fail on every run, whatever the map order.
 	options := types.ObjectValueMust(
 		map[string]attr.Type{"start": types.NumberType, "stop": types.NumberType},
 		map[string]attr.Value{"start": types.NumberUnknown(), "stop": types.NumberValue(big.NewFloat(1))},
