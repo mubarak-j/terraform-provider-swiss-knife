@@ -105,7 +105,7 @@ func (f ReverseDNSFunction) Run(ctx context.Context, req function.RunRequest, re
 }
 
 // reverseDNSZoneOption reads zone from the options object or map. It reports unknown when a value is
-// unknown: OpenTofu 1.7 and 1.8 pass an object with unknown values inside.
+// unknown. Terraform 1.8+ and OpenTofu 1.7+ skip the call in that case, so this guards other callers.
 func reverseDNSZoneOption(v attr.Value) (zone *string, unknown bool, funcErr *function.FuncError) {
 	if v.IsUnknown() {
 		return nil, true, nil

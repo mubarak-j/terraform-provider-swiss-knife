@@ -192,8 +192,7 @@ resource "terraform_data" "test" {
 	unknownAtPlanOutputTest(t, config, knownvalue.StringExact("3.2"))
 }
 
-// OpenTofu 1.7 and 1.8 call the function with an unknown value inside the options object.
-// Later engines return an unknown result before the call, so only a direct Run reaches this case.
+// Terraform 1.8+ and OpenTofu 1.7+ skip the call when zone is unknown, so only a direct Run reaches this guard.
 func TestReverseDNSRun_UnknownZone(t *testing.T) {
 	ctx := context.Background()
 	opts := types.DynamicValue(types.ObjectValueMust(
