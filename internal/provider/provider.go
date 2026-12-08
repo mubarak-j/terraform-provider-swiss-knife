@@ -53,6 +53,7 @@ func (p *SwissKnifeProvider) Functions(ctx context.Context) []func() function.Fu
 		NewRaiseFunction,
 		NewYAMLDecodeAllFunction,
 		NewSliceFunction,
+		NewDotenvDecodeFunction,
 	}
 }
 

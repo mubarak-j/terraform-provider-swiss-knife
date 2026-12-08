@@ -3,6 +3,7 @@
 FEATURES:
 
 * **New function:** `slice` returns part of a list or a tuple, with negative indices and an optional step.
+* **New function:** `dotenv_decode` parses `.env` text into a map of strings.
 
 ## 0.2.0 (December 1, 2026)
 

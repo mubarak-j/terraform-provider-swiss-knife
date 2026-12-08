@@ -3,9 +3,72 @@
 package provider
 
 import (
+	"context"
 	"fmt"
 	"strings"
+
+	"github.com/hashicorp/terraform-plugin-framework/function"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
+
+var _ function.Function = DotenvDecodeFunction{}
+
+func NewDotenvDecodeFunction() function.Function {
+	return DotenvDecodeFunction{}
+}
+
+type DotenvDecodeFunction struct{}
+
+func (f DotenvDecodeFunction) Metadata(_ context.Context, _ function.MetadataRequest, resp *function.MetadataResponse) {
+	resp.Name = "dotenv_decode"
+}
+
+func (f DotenvDecodeFunction) Definition(_ context.Context, _ function.DefinitionRequest, resp *function.DefinitionResponse) {
+	resp.Definition = function.Definition{
+		Summary: "Parses .env text into a map of strings",
+		MarkdownDescription: "Parses the text of a `.env` file into a map of strings. Read the file with `file()`. " +
+			"If the file holds secrets, wrap the result in `sensitive()`, because `file()` does not mark it.\n\n" +
+			"* Each line is `KEY=value`, with an optional `export` prefix. A key holds letters, digits, `_`, `.`, or `-`.\n" +
+			"* An unquoted value runs to the end of the line. A `#` starts a comment only after a space or a tab, so `COLOR=#ff0000` keeps its value.\n" +
+			"* A single-quoted value is literal.\n" +
+			"* A double-quoted value has the escapes `\\n`, `\\r`, `\\t`, `\\\\`, `\\\"`, and `\\$`. Any other backslash stays as written. " +
+			"So `\"C:\\temp\"` holds a tab. Use single quotes for Windows paths.\n" +
+			"* A quoted value can span lines, for example a PEM key.\n" +
+			"* `${VAR}` and `$VAR` stay literal. The function never reads the environment. " +
+			"In text that you write inline in HCL, write `$${VAR}` to pass `${VAR}`.\n" +
+			"* If a key appears twice, the last value wins.\n\n" +
+			"A line that does not parse fails with its line number, for example `A: b` or a bare `KEY`. The error never shows the line text.",
+		Parameters: []function.Parameter{
+			function.StringParameter{
+				Name:                "text",
+				MarkdownDescription: "The text of a `.env` file.",
+			},
+		},
+		Return: function.MapReturn{ElementType: types.StringType},
+	}
+}
+
+func (f DotenvDecodeFunction) Run(ctx context.Context, req function.RunRequest, resp *function.RunResponse) {
+	var text string
+
+	resp.Error = req.Arguments.Get(ctx, &text)
+	if resp.Error != nil {
+		return
+	}
+
+	env, err := parseDotenv(text)
+	if err != nil {
+		resp.Error = function.NewArgumentFuncError(0, err.Error())
+		return
+	}
+
+	result, diags := types.MapValueFrom(ctx, types.StringType, env)
+	if diags.HasError() {
+		resp.Error = function.FuncErrorFromDiags(ctx, diags)
+		return
+	}
+	resp.Error = resp.Result.Set(ctx, result)
+}
 
 // parseDotenv parses .env text into a map. Variables stay literal: ${VAR} is never expanded.
 // An error starts with "line <n>: " and never holds text from the input, which can be secret.

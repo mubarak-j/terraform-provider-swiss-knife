@@ -6,6 +6,8 @@ import (
 	"maps"
 	"strings"
 	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 )
 
 func TestParseDotenv(t *testing.T) {
@@ -98,4 +100,51 @@ func TestParseDotenvErrors(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestDotenvDecodeFunction_Basic(t *testing.T) {
+	outputTest(t,
+		outputConfig(`provider::swiss-knife::dotenv_decode(<<-EOT
+    # app settings
+    export A=1
+    B="x\ny"
+    C='z'
+    EOT
+  )`),
+		knownvalue.MapExact(map[string]knownvalue.Check{
+			"A": knownvalue.StringExact("1"),
+			"B": knownvalue.StringExact("x\ny"),
+			"C": knownvalue.StringExact("z"),
+		}),
+	)
+}
+
+func TestDotenvDecodeFunction_Empty(t *testing.T) {
+	outputTest(t, outputConfig(`provider::swiss-knife::dotenv_decode("")`), knownvalue.MapExact(map[string]knownvalue.Check{}))
+}
+
+func TestDotenvDecodeFunction_LiteralDollar(t *testing.T) {
+	outputTest(t,
+		outputConfig(`provider::swiss-knife::dotenv_decode("A=$${B}")`),
+		knownvalue.MapExact(map[string]knownvalue.Check{"A": knownvalue.StringExact("${B}")}),
+	)
+}
+
+func TestDotenvDecodeFunction_ParseError(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::dotenv_decode("A=1\nB")`), `(failed|parameter):\s+line\s+2:`)
+}
+
+func TestDotenvDecodeFunction_Null(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::dotenv_decode(null)`), `argument\s+must\s+not\s+be\s+null`)
+}
+
+func TestDotenvDecodeFunction_Sensitive(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::dotenv_decode(sensitive("A=1"))`), `Output\s+refers\s+to\s+sensitive\s+values`)
+}
+
+func TestDotenvDecodeFunction_Unknown(t *testing.T) {
+	unknownAtPlanOutputTest(t,
+		unknownConfig(`provider::swiss-knife::dotenv_decode("A=${terraform_data.test.output}")`),
+		knownvalue.MapExact(map[string]knownvalue.Check{"A": knownvalue.StringExact("late-boom")}),
+	)
 }
