@@ -1,13 +1,13 @@
 locals {
-  # The PTR record name for an address: "3.2.1.10.in-addr.arpa"
-  ptr_name = provider::swiss-knife::reverse_dns("10.1.2.3")
+  # The PTR record name for Google Public DNS: "4.4.8.8.in-addr.arpa"
+  ptr_name = provider::swiss-knife::reverse_dns("8.8.4.4")
 
-  # The reverse zone for a CIDR: "1.10.in-addr.arpa"
-  zone_name = provider::swiss-knife::reverse_dns("10.1.0.0/16")
+  # The reverse zone for a CIDR: "8.8.in-addr.arpa"
+  zone_name = provider::swiss-knife::reverse_dns("8.8.0.0/16")
 
-  # The record name inside that zone: "3.2"
-  record_name = provider::swiss-knife::reverse_dns("10.1.2.3", { zone = "10.1.0.0/16" })
+  # The record name inside that zone: "4.4"
+  record_name = provider::swiss-knife::reverse_dns("8.8.4.4", { zone = "8.8.0.0/16" })
 
-  # An IPv6 reverse zone: "8.b.d.0.1.0.0.2.ip6.arpa"
-  ipv6_zone_name = provider::swiss-knife::reverse_dns("2001:db8::/32")
+  # The IPv6 reverse zone for Google's 2001:4860::/32 block: "0.6.8.4.1.0.0.2.ip6.arpa"
+  ipv6_zone_name = provider::swiss-knife::reverse_dns("2001:4860::/32")
 }

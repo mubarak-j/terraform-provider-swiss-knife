@@ -35,14 +35,14 @@ func (f ReverseDNSFunction) Definition(_ context.Context, _ function.DefinitionR
 		MarkdownDescription: "Returns the `in-addr.arpa` or `ip6.arpa` name for an IPv4 or IPv6 address or CIDR. " +
 			"An address gives the name for a PTR record, and a CIDR gives the name of a reverse zone. " +
 			"The result has no trailing dot. If a DNS provider needs the dot, add it with `\"${...}.\"`.\n\n" +
-			"* An IPv4 prefix length must be a multiple of 8, and an IPv6 prefix length must be a multiple of 4. Host bits are ignored, so `10.1.2.3/16` acts as `10.1.0.0/16`.\n" +
-			"* With `{ zone = \"10.1.0.0/16\" }`, the result is the record name inside that zone, for example `3.2` for `10.1.2.3`. " +
+			"* An IPv4 prefix length must be a multiple of 8, and an IPv6 prefix length must be a multiple of 4. Host bits are ignored, so `8.8.4.4/16` acts as `8.8.0.0/16`.\n" +
+			"* With `{ zone = \"8.8.0.0/16\" }`, the result is the record name inside that zone, for example `4.4` for `8.8.4.4`. " +
 			"The address must be inside the zone, and it must not be the zone itself.\n" +
-			"* An IPv4 octet with a leading zero, such as `010`, fails. An IPv4-mapped IPv6 address, such as `::ffff:10.1.2.3`, returns an `ip6.arpa` name.",
+			"* An IPv4 octet with a leading zero, such as `010`, fails. An IPv4-mapped IPv6 address, such as `::ffff:8.8.4.4`, returns an `ip6.arpa` name.",
 		Parameters: []function.Parameter{
 			function.StringParameter{
 				Name:                "address",
-				MarkdownDescription: "The IP address or CIDR, for example `10.1.2.3` or `2001:db8::/32`.",
+				MarkdownDescription: "The IP address or CIDR, for example `8.8.4.4` or `2001:4860::/32`.",
 			},
 		},
 		// Variadic, so a caller can leave out the options without a null: OpenTofu fails calls with a null argument (opentofu#4819).
