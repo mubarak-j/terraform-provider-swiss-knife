@@ -121,7 +121,7 @@ func (f SliceFunction) Run(ctx context.Context, req function.RunRequest, resp *f
 }
 
 // sliceOptions reads start, end, and step from the options object or map. It reports unknown
-// when a value is unknown: OpenTofu passes an object with unknown values inside.
+// when a value is unknown. Terraform 1.8+ and OpenTofu 1.7+ skip the call in that case, so this guards other callers.
 func sliceOptions(v attr.Value) (start, end *int64, step int64, unknown bool, funcErr *function.FuncError) {
 	var keys map[string]attr.Value
 	switch o := v.(type) {
