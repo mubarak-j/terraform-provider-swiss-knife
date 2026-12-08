@@ -35,9 +35,11 @@ func (f DotenvDecodeFunction) Definition(_ context.Context, _ function.Definitio
 			"So `\"C:\\temp\"` holds a tab. Use single quotes for Windows paths.\n" +
 			"* A quoted value can span lines, for example a PEM key.\n" +
 			"* `${VAR}` and `$VAR` stay literal. The function never reads the environment. " +
-			"In text that you write inline in HCL, write `$${VAR}` to pass `${VAR}`.\n" +
+			"In text that you write inline in HCL, write `$${VAR}` to pass `${VAR}`, and `%%{` to pass `%{`.\n" +
 			"* If a key appears twice, the last value wins.\n\n" +
-			"A line that does not parse fails with its line number, for example `A: b` or a bare `KEY`. The error never shows the line text.",
+			"A line that does not parse fails with its line number, for example `A: b` or a bare `KEY`. The function error never shows the line text. " +
+			"But if the text comes from a variable or a local that is not sensitive, Terraform and OpenTofu show its value in the error. " +
+			"Mark such a variable as sensitive.",
 		Parameters: []function.Parameter{
 			function.StringParameter{
 				Name:                "text",

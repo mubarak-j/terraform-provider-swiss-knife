@@ -4,9 +4,11 @@ package provider
 
 import (
 	"maps"
+	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 )
 
@@ -132,6 +134,36 @@ func TestDotenvDecodeFunction_LiteralDollar(t *testing.T) {
 
 func TestDotenvDecodeFunction_ParseError(t *testing.T) {
 	errorTest(t, outputConfig(`provider::swiss-knife::dotenv_decode("A=1\nB")`), `(failed|parameter):\s+line\s+2:`)
+}
+
+// The text comes from base64decode, so the engine shows no value in the diagnostic, and only our message can leak.
+func TestDotenvDecodeFunction_ErrorHidesSecret(t *testing.T) {
+	var got error
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		// ExpectError can only match, so ErrorCheck records the error to check what it does not hold.
+		ErrorCheck: func(err error) error {
+			got = err
+			return nil
+		},
+		Steps: []resource.TestStep{
+			{
+				// A=1\nPASSWORD="s3cret" junk\n
+				Config: outputConfig(`provider::swiss-knife::dotenv_decode(base64decode("QT0xClBBU1NXT1JEPSJzM2NyZXQiIGp1bmsK"))`),
+			},
+		},
+	})
+	if got == nil {
+		t.Fatal("expected an error")
+	}
+	if !regexp.MustCompile(`(failed|parameter):\s+line\s+2:`).MatchString(got.Error()) {
+		t.Errorf("error does not name line 2: %s", got)
+	}
+	for _, leak := range []string{"s3cret", "junk", "PASSWORD"} {
+		if strings.Contains(got.Error(), leak) {
+			t.Errorf("error shows input text %q: %s", leak, got)
+		}
+	}
 }
 
 func TestDotenvDecodeFunction_Null(t *testing.T) {

@@ -15,10 +15,10 @@ Parses the text of a `.env` file into a map of strings. Read the file with `file
 * A single-quoted value is literal.
 * A double-quoted value has the escapes `\n`, `\r`, `\t`, `\\`, `\"`, and `\$`. Any other backslash stays as written. So `"C:\temp"` holds a tab. Use single quotes for Windows paths.
 * A quoted value can span lines, for example a PEM key.
-* `${VAR}` and `$VAR` stay literal. The function never reads the environment. In text that you write inline in HCL, write `$${VAR}` to pass `${VAR}`.
+* `${VAR}` and `$VAR` stay literal. The function never reads the environment. In text that you write inline in HCL, write `$${VAR}` to pass `${VAR}`, and `%%{` to pass `%{`.
 * If a key appears twice, the last value wins.
 
-A line that does not parse fails with its line number, for example `A: b` or a bare `KEY`. The error never shows the line text.
+A line that does not parse fails with its line number, for example `A: b` or a bare `KEY`. The function error never shows the line text. But if the text comes from a variable or a local that is not sensitive, Terraform and OpenTofu show its value in the error. Mark such a variable as sensitive.
 
 ## Example Usage
 
