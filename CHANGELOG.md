@@ -1,3 +1,9 @@
+## 0.4.0 (Unreleased)
+
+FEATURES:
+
+* **New function:** `reverse_dns` returns the reverse DNS name for an IP address or a CIDR, or the record name inside a reverse zone.
+
 ## 0.3.0 (December 7, 2026)
 
 FEATURES:

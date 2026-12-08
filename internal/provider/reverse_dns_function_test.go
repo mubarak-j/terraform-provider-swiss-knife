@@ -3,8 +3,14 @@
 package provider
 
 import (
+	"context"
 	"strings"
 	"testing"
+
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/function"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 )
 
 func TestReverseDNSName(t *testing.T) {
@@ -97,5 +103,115 @@ func TestReverseDNSRelative(t *testing.T) {
 		if err != nil || got != tc.want {
 			t.Errorf("reverseDNSRelative(%q, %q) = %q, %v, want %q", tc.address, tc.zone, got, err, tc.want)
 		}
+	}
+}
+
+func TestReverseDNSFunction_IPv4Address(t *testing.T) {
+	outputTest(t, outputConfig(`provider::swiss-knife::reverse_dns("10.1.2.3")`), knownvalue.StringExact("3.2.1.10.in-addr.arpa"))
+}
+
+func TestReverseDNSFunction_IPv4Zone(t *testing.T) {
+	outputTest(t, outputConfig(`provider::swiss-knife::reverse_dns("10.1.0.0/16")`), knownvalue.StringExact("1.10.in-addr.arpa"))
+}
+
+func TestReverseDNSFunction_IPv6Prefix(t *testing.T) {
+	outputTest(t, outputConfig(`provider::swiss-knife::reverse_dns("2001:db8::/32")`), knownvalue.StringExact("8.b.d.0.1.0.0.2.ip6.arpa"))
+}
+
+func TestReverseDNSFunction_Relative(t *testing.T) {
+	outputTest(t, outputConfig(`provider::swiss-knife::reverse_dns("10.1.2.3", { zone = "10.1.0.0/16" })`), knownvalue.StringExact("3.2"))
+}
+
+func TestReverseDNSFunction_RelativeMap(t *testing.T) {
+	outputTest(t, outputConfig(`provider::swiss-knife::reverse_dns("10.1.2.3", tomap({ zone = "10.1.0.0/16" }))`), knownvalue.StringExact("3.2"))
+}
+
+func TestReverseDNSFunction_EmptyOptions(t *testing.T) {
+	outputTest(t, outputConfig(`provider::swiss-knife::reverse_dns("10.1.2.3", {})`), knownvalue.StringExact("3.2.1.10.in-addr.arpa"))
+}
+
+func TestReverseDNSFunction_NullZone(t *testing.T) {
+	outputTest(t, outputConfig(`provider::swiss-knife::reverse_dns("10.1.2.3", { zone = null })`), knownvalue.StringExact("3.2.1.10.in-addr.arpa"))
+}
+
+func TestReverseDNSFunction_OffBoundary(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::reverse_dns("10.1.0.0/20")`), `not\s+a\s+multiple\s+of\s+8`)
+}
+
+func TestReverseDNSFunction_InvalidAddress(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::reverse_dns("not-an-ip")`), `must\s+be\s+an\s+IP\s+address\s+or\s+a\s+CIDR`)
+}
+
+func TestReverseDNSFunction_TwoOptions(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::reverse_dns("10.1.2.3", {}, {})`), `at\s+most\s+one\s+options\s+object`)
+}
+
+func TestReverseDNSFunction_OptionsNotObject(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::reverse_dns("10.1.2.3", "10.1.0.0/16")`), `options\s+must\s+be\s+an\s+object`)
+}
+
+func TestReverseDNSFunction_UnknownKey(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::reverse_dns("10.1.2.3", { zones = "10.1.0.0/16" })`), `unknown\s+key\s+"zones"`)
+}
+
+func TestReverseDNSFunction_ZoneNotString(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::reverse_dns("10.1.2.3", { zone = ["10.1.0.0/16"] })`), `options.zone\s+must\s+be\s+a\s+string`)
+}
+
+func TestReverseDNSFunction_BadZone(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::reverse_dns("10.1.2.3", { zone = "10.1.0.0/20" })`), `not\s+a\s+multiple\s+of\s+8`)
+}
+
+func TestReverseDNSFunction_OutsideZone(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::reverse_dns("10.2.0.1", { zone = "10.1.0.0/16" })`), `is\s+not\s+inside\s+the\s+zone`)
+}
+
+func TestReverseDNSFunction_ZoneApex(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::reverse_dns("10.1.0.0/16", { zone = "10.1.0.0/16" })`), `is\s+the\s+zone\s+itself`)
+}
+
+func TestReverseDNSFunction_Sensitive(t *testing.T) {
+	errorTest(t, outputConfig(`provider::swiss-knife::reverse_dns(sensitive("10.1.2.3"))`), `Output\s+refers\s+to\s+sensitive\s+values`)
+}
+
+func TestReverseDNSFunction_UnknownAddress(t *testing.T) {
+	config := `
+resource "terraform_data" "test" {
+  input = "10.1.2.3"
+}
+` + outputConfig(`provider::swiss-knife::reverse_dns(terraform_data.test.output)`)
+	unknownAtPlanOutputTest(t, config, knownvalue.StringExact("3.2.1.10.in-addr.arpa"))
+}
+
+func TestReverseDNSFunction_UnknownZone(t *testing.T) {
+	config := `
+resource "terraform_data" "test" {
+  input = "10.1.0.0/16"
+}
+` + outputConfig(`provider::swiss-knife::reverse_dns("10.1.2.3", { zone = terraform_data.test.output })`)
+	unknownAtPlanOutputTest(t, config, knownvalue.StringExact("3.2"))
+}
+
+// OpenTofu 1.7 and 1.8 call the function with an unknown value inside the options object.
+// Later engines return an unknown result before the call, so only a direct Run reaches this case.
+func TestReverseDNSRun_UnknownZone(t *testing.T) {
+	ctx := context.Background()
+	opts := types.DynamicValue(types.ObjectValueMust(
+		map[string]attr.Type{"zone": types.StringType},
+		map[string]attr.Value{"zone": types.StringUnknown()},
+	))
+	req := function.RunRequest{Arguments: function.NewArgumentsData([]attr.Value{
+		types.StringValue("10.1.2.3"),
+		types.TupleValueMust([]attr.Type{types.DynamicType}, []attr.Value{opts}),
+	})}
+	resp := &function.RunResponse{Result: function.NewResultData(types.StringNull())}
+
+	ReverseDNSFunction{}.Run(ctx, req, resp)
+
+	if resp.Error != nil {
+		t.Fatalf("Run failed: %v", resp.Error)
+	}
+	if !resp.Result.Value().IsUnknown() {
+		t.Errorf("Run result = %v, want unknown", resp.Result.Value())
 	}
 }
