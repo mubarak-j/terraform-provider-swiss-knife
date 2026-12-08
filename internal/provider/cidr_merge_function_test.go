@@ -139,6 +139,14 @@ func TestCIDRMergeFunction_Set(t *testing.T) {
 	outputTest(t, cidrMergeExpr(`toset(["10.0.0.128/25", "10.0.0.0/25"])`), stringList("10.0.0.0/24"))
 }
 
+func TestCIDRMergeFunction_IPv4Mapped(t *testing.T) {
+	outputTest(t, cidrMergeExpr(`["::ffff:10.0.0.0/120", "10.0.0.0/24"]`), stringList("10.0.0.0/24", "::ffff:10.0.0.0/120"))
+}
+
+func TestCIDRMergeFunction_LeadingZero(t *testing.T) {
+	errorTest(t, cidrMergeExpr(`["010.0.0.0/8"]`), `cidrs\[0\]\s+must\s+be\s+an\s+IP\s+address\s+or\s+a\s+CIDR`)
+}
+
 func TestCIDRMergeFunction_HostBits(t *testing.T) {
 	errorTest(t, cidrMergeExpr(`["10.0.0.0/8", "10.0.0.5/24"]`), `cidrs\[1\]\s+has\s+host\s+bits\s+set`)
 }
