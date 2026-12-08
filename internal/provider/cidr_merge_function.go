@@ -33,14 +33,14 @@ func (f CIDRMergeFunction) Definition(_ context.Context, _ function.DefinitionRe
 			"It joins two halves of a larger block into that block, and it drops a block that is inside another block. " +
 			"It never fills a gap, so the result never covers an address that is not in the input.\n\n" +
 			"* IPv4 and IPv6 merge on their own. The result holds IPv4 CIDRs first, then IPv6 CIDRs, each in address order.\n" +
-			"* A bare address, such as `192.0.2.1`, acts as a `/32` or a `/128`. Every result element is in CIDR form.\n" +
-			"* A CIDR with host bits set, such as `192.0.2.1/24`, fails. An IPv4 octet with a leading zero, such as `010`, fails. " +
-			"An IPv4-mapped IPv6 CIDR, such as `::ffff:192.0.2.0/120`, stays IPv6.",
+			"* A bare address, such as `8.8.8.8`, acts as a `/32` or a `/128`. Every result element is in CIDR form.\n" +
+			"* A CIDR with host bits set, such as `8.8.8.8/24`, fails. An IPv4 octet with a leading zero, such as `010`, fails. " +
+			"An IPv4-mapped IPv6 CIDR, such as `::ffff:8.8.8.0/120`, stays IPv6.",
 		Parameters: []function.Parameter{
 			function.ListParameter{
 				Name:                "cidrs",
 				ElementType:         types.StringType,
-				MarkdownDescription: "The IP addresses and CIDRs to merge, for example `[\"192.0.2.0/25\", \"192.0.2.128/25\"]`.",
+				MarkdownDescription: "The IP addresses and CIDRs to merge, for example `[\"1.1.1.0/25\", \"1.1.1.128/25\"]`.",
 			},
 		},
 		Return: function.ListReturn{ElementType: types.StringType},
