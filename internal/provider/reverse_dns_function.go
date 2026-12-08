@@ -151,21 +151,9 @@ func reverseDNSZoneOption(v attr.Value) (zone *string, unknown bool, funcErr *fu
 // parseReverseDNSPrefix parses an IP address or a CIDR into a masked prefix. A single address
 // becomes a /32 or a /128. No error quotes the input, because the input can be sensitive.
 func parseReverseDNSPrefix(s string) (netip.Prefix, error) {
-	// netip.ParseAddr accepts a zone suffix such as %eth0, and a reverse name has no place for it.
-	if strings.Contains(s, "%") {
-		return netip.Prefix{}, errors.New("must not have an IPv6 zone, such as %eth0")
-	}
-	var p netip.Prefix
-	var err error
-	if strings.Contains(s, "/") {
-		p, err = netip.ParsePrefix(s)
-	} else {
-		var a netip.Addr
-		a, err = netip.ParseAddr(s)
-		p = netip.PrefixFrom(a, a.BitLen())
-	}
+	p, err := parseAddrOrPrefix(s)
 	if err != nil {
-		return netip.Prefix{}, errors.New("must be an IP address or a CIDR, such as 192.0.2.1 or 192.0.2.0/24")
+		return netip.Prefix{}, err
 	}
 
 	// Reverse zones split on octets for IPv4 and on nibbles for IPv6.

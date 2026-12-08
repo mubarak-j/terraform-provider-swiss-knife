@@ -55,6 +55,7 @@ func (p *SwissKnifeProvider) Functions(ctx context.Context) []func() function.Fu
 		NewSliceFunction,
 		NewDotenvDecodeFunction,
 		NewReverseDNSFunction,
+		NewCIDRMergeFunction,
 	}
 }
 
