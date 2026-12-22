@@ -36,12 +36,42 @@ Other rules:
 
 ```terraform
 locals {
-  # NO is the country code for Norway. yamldecode returns true for it. yaml12_decode keeps it a string:
-  # ["GB", "NO", "SE"]
-  countries = provider::swiss-knife::yaml12_decode("countries: [GB, NO, SE]\n").countries
+  # A GitHub Actions workflow. yamldecode reads the "on" key as a boolean, so it becomes "true".
+  workflow = provider::swiss-knife::yaml12_decode(<<-EOT
+    name: ci
+    on:
+      push:
+        branches: [main]
+      pull_request:
+    jobs:
+      test:
+        runs-on: ubuntu-latest
+        steps:
+          - uses: actions/checkout@v4
+          - run: make test
+    EOT
+  )
 
-  # A leading zero does not mean octal, and 0o does: { decimal = 644, octal = 420 }
-  modes = provider::swiss-knife::yaml12_decode("decimal: 0644\noctal: 0o644\n")
+  # ["pull_request", "push"]. yamldecode gives an error, because the workflow has no "on" key.
+  triggers = keys(local.workflow.on)
+
+  # A Docker Compose file with a merge key (<<). yamldecode returns false for NO and true for on.
+  compose = provider::swiss-knife::yaml12_decode(<<-EOT
+    x-defaults: &defaults
+      restart: unless-stopped
+      environment:
+        COUNTRY: NO
+        FEATURE_FLAG: on
+    services:
+      web:
+        <<: *defaults
+        image: nginx:1.27
+        ports: ["8080:80"]
+    EOT
+  )
+
+  # { COUNTRY = "NO", FEATURE_FLAG = "on" }
+  web_environment = local.compose.services.web.environment
 }
 ```
 
