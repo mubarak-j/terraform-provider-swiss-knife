@@ -1,3 +1,9 @@
+## 0.8.0 (Unreleased)
+
+FEATURES:
+
+* **New function:** `timezone_convert` converts a timestamp to a named time zone, with daylight saving time.
+
 ## 0.7.0 (December 22, 2026)
 
 FEATURES:
