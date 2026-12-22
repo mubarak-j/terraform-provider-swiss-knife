@@ -1,3 +1,9 @@
+## 0.7.0 (Unreleased)
+
+FEATURES:
+
+* **New function:** `json_encode_pretty` encodes a value as JSON with an indent of two spaces.
+
 ## 0.6.0 (December 22, 2026)
 
 FEATURES:

@@ -57,6 +57,7 @@ func (p *SwissKnifeProvider) Functions(ctx context.Context) []func() function.Fu
 		NewReverseDNSFunction,
 		NewCIDRMergeFunction,
 		NewYAML12DecodeFunction,
+		NewJSONEncodePrettyFunction,
 	}
 }
 
