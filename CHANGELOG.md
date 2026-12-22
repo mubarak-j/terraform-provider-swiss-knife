@@ -1,3 +1,9 @@
+## 0.6.0 (Unreleased)
+
+FEATURES:
+
+* **New function:** `yaml12_decode` decodes a YAML string with YAML 1.2 rules, so values such as `yes`, `on`, and `NO` stay strings.
+
 ## 0.5.0 (December 7, 2026)
 
 FEATURES:
