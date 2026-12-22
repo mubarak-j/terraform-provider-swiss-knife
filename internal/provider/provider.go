@@ -58,6 +58,7 @@ func (p *SwissKnifeProvider) Functions(ctx context.Context) []func() function.Fu
 		NewCIDRMergeFunction,
 		NewYAML12DecodeFunction,
 		NewJSONEncodePrettyFunction,
+		NewTimezoneConvertFunction,
 	}
 }
 
